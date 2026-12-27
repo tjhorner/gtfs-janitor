@@ -105,6 +105,71 @@ describe("tagsForOsmStop", () => {
       "local_ref": "1"
     })
   })
+
+  it.each([
+    [ undefined ],
+    [ "" ],
+    [ "   " ]
+  ])("omits website tag when stop url is %o", (url) => {
+    // Arrange
+    const gtfsStop: IGTFSStop = makeTestStop({
+      url
+    })
+
+    // Act
+    const tags = tagsForOsmStop(gtfsStop, [ ])
+
+    // Assert
+    expect(tags).not.toHaveProperty("website")
+  })
+
+  it("trims whitespace around stop url", () => {
+    // Arrange
+    const gtfsStop: IGTFSStop = makeTestStop({
+      url: "  http://example.com  "
+    })
+
+    // Act
+    const tags = tagsForOsmStop(gtfsStop, [ ])
+
+    // Assert
+    expect(tags["website"]).toEqual("http://example.com")
+  })
+
+  it("handles stops with undefined name", () => {
+    // Arrange
+    const gtfsStop: IGTFSStop = makeTestStop({
+      name: undefined
+    })
+
+    // Act
+    const tags = tagsForOsmStop(gtfsStop, [ ])
+
+    // Assert
+    expect(tags).not.toHaveProperty("name")
+    expect(tags).not.toHaveProperty("local_ref")
+  })
+
+  it("ignores routes with undefined or blank shortName when building route_ref", () => {
+    // Arrange
+    const routes: IGTFSRoute[] = [
+      makeTestRoute({ id: "1", shortName: undefined }),
+      makeTestRoute({ id: "2", shortName: "   " }),
+      makeTestRoute({ id: "3", shortName: " 10 " }),
+      makeTestRoute({ id: "4", shortName: "2" })
+    ]
+
+    // Act
+    const tags = tagsForOsmStop(makeTestStop(), routes)
+    const tagsWithOnlyBlankRoutes = tagsForOsmStop(makeTestStop(), [
+      makeTestRoute({ id: "1", shortName: undefined }),
+      makeTestRoute({ id: "2", shortName: "" })
+    ])
+
+    // Assert
+    expect(tags["route_ref"]).toEqual("2;10")
+    expect(tagsWithOnlyBlankRoutes).not.toHaveProperty("route_ref")
+  })
 })
 
 describe("removeLifecyclePrefixes", () => {
@@ -316,5 +381,29 @@ describe("processStopMatches", () => {
       "test": "main st & 1st ave",
       "test2": "static string"
     })
+  })
+
+  it("updates existing nodes when stop url is undefined", async () => {
+    // Arrange
+    const osmChange = new OsmChangeFile()
+    const stopMatches: MatchedBusStop[] = [
+      {
+        stop: makeTestStop({ url: undefined }),
+        match: {
+          ...definiteMatch.match,
+          element: makeTestNode()
+        }
+      }
+    ]
+
+    // Act
+    await processStopMatches(stopMatches, osmChange, mockRepository, { updateNodes: true })
+
+    // Assert
+    expect(osmChange.modifications).toHaveLength(1)
+
+    const node = osmChange.modifications[0] as Node
+    expect(node.tags).not.toHaveProperty("website")
+    expect(node.tags["gtfs:stop_id"]).toEqual("12345")
   })
 })
