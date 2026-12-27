@@ -11,7 +11,7 @@ import { GTFSRouteType, type IGTFSRoute } from "$lib/repository/gtfs/route"
 import GTFSRepository, { type IGTFSRepository } from "$lib/repository/gtfs"
 import { areNodesDifferent } from "$lib/osm/util"
 
-function getWheelchairTag(wheelchairBoarding: string) {
+function getWheelchairTag(wheelchairBoarding?: string) {
   switch (wheelchairBoarding) {
     case "1": // "Some vehicles at this stop can be boarded by a rider in a wheelchair"
       return "yes"
@@ -31,7 +31,8 @@ function preCompileTagTemplates(tags: { [key: string]: string }): [ string, nunj
   })
 }
 
-function getLocalRef(name: string) {
+function getLocalRef(name?: string) {
+  if (!name) return undefined
   const bayRegex = /- bay ([0-9]+)$/i
   const match = name.match(bayRegex)
 
@@ -41,15 +42,18 @@ function getLocalRef(name: string) {
 }
 
 function getRouteRef(routes: IGTFSRoute[]) {
-  if (routes.length === 0) return undefined
-  return naturalSort(routes, [ "shortName" ])
-    .map(route => route.shortName.trim())
-    .join(";")
+  const shortNames = routes
+    .map(route => route.shortName?.trim())
+    .filter((shortName): shortName is string => Boolean(shortName))
+
+  if (shortNames.length === 0) return undefined
+  return naturalSort(shortNames).join(";")
 }
 
 export function tagsForOsmStop(stop: IGTFSStop, routesServingStop: IGTFSRoute[]) {
-  const sanitizedName = stop.name.replaceAll(/ +/g, " ").trim()
+  const sanitizedName = stop.name?.replaceAll(/ +/g, " ").trim() || undefined
   const wheelchairTag = getWheelchairTag(stop.wheelchairBoarding)
+  const website = stop.url?.trim() || undefined
 
   const routeTypesAtStop = new Set(routesServingStop.map(route => route.type))
 
@@ -91,7 +95,7 @@ export function tagsForOsmStop(stop: IGTFSStop, routesServingStop: IGTFSRoute[])
     "route_ref": getRouteRef(routesServingStop),
     "gtfs:stop_id": stop.id,
     "wheelchair": wheelchairTag,
-    "website": stop.url.trim().length === 0 ? undefined : stop.url.trim(),
+    "website": website,
     ...additionalTagsForRouteType
   })
 }

@@ -16,24 +16,24 @@ export const GTFSRouteType = {
 
 export interface IGTFSRoute {
   id: string
-  agencyId: string
-  shortName: string
-  longName: string
-  desc: string
+  agencyId?: string
+  shortName?: string
+  longName?: string
+  desc?: string
   type: typeof GTFSRouteType[keyof typeof GTFSRouteType]
-  url: string
-  color: string
-  textColor: string
+  url?: string
+  color?: string
+  textColor?: string
 }
 
 export default class GTFSRoute extends Entity<GTFSRepository> implements IGTFSRoute {
   id!: string
-  agencyId!: string
-  shortName!: string
-  longName!: string
-  desc!: string
+  agencyId?: string
+  shortName?: string
+  longName?: string
+  desc?: string
   type!: typeof GTFSRouteType[keyof typeof GTFSRouteType]
-  url!: string
-  color!: string
-  textColor!: string
+  url?: string
+  color?: string
+  textColor?: string
 }
